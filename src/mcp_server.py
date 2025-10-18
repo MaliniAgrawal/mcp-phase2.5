@@ -1,22 +1,28 @@
 # src/mcp_server.py
 import asyncio
-from loguru import logger
-from fastmcp import FastMCP
-
-from core.nlp_utils import parse_nlp
-from core.command_generator import generate_command, list_supported_services
-from core.aws_validator import validate_command_safe
+import logging
 import sys
 import os
+from loguru import logger
 
+# Ensure stdlib logging and third-party libraries send logs to stderr only
+# and set conservative log levels for noisy libraries before importing them.
+logging.basicConfig(stream=sys.stderr, level=logging.WARNING)
+for noisy in ("boto3", "botocore", "urllib3", "s3transfer", "requests"):
+    logging.getLogger(noisy).setLevel(logging.WARNING)
+
+# Configure loguru to write to stderr (safe for MCP JSON stdio)
+logger.remove()
 if os.getenv("DEBUG", "false").lower() == "true":
     logger.add(sys.stderr, level="DEBUG")
 else:
     logger.add(sys.stderr, level="INFO")
-     
-# Send logs to stderr only (safe for MCP JSON stdio)
-logger.remove()
-logger.add(sys.stderr, level="INFO")
+
+# Now import project modules that may initialize AWS clients or emit logs
+from fastmcp import FastMCP
+from core.nlp_utils import parse_nlp
+from core.command_generator import generate_command, list_supported_services
+from core.aws_validator import validate_command_safe
 
 mcp = FastMCP("aws-cli-generator")
 
